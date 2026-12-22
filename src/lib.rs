@@ -18,7 +18,7 @@ pub(crate) use artifact::{
     WorktreeLifecycleConfig, write_config_json, write_posterior_csv,
 };
 pub use metric::{Metric, PeakMemory, Time, Unit};
-pub use posterior::{Draw, Posterior, Shrinkage};
+pub use posterior::{Draw, Model, Posterior, Shrinkage};
 pub(crate) use repetition::{Pair, Repetition, Repetitions, RunOrder, Side};
 pub use run::Bytes;
 pub(crate) use run::{BenchmarkLog, CommandTemplate, Measurement, run_unmeasured};

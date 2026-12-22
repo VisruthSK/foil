@@ -3,7 +3,7 @@ pub mod common;
 use anyhow::Result;
 use common::MEASUREMENTS;
 use foil::{
-    Change, ChangeBounds, Interval, Metric, PeakMemory, Range, Shrinkage, Summary, Time,
+    Change, ChangeBounds, Interval, Metric, Model, PeakMemory, Range, Shrinkage, Summary, Time,
     analyze_measurements,
 };
 use std::{fs, num::NonZeroUsize};
@@ -19,6 +19,7 @@ fn interpolated_posterior_quantiles_are_rendered() -> Result<()> {
         0,
         NonZeroUsize::new(8).unwrap(),
         Shrinkage::NONE,
+        Model::Difference,
         &[Interval::new(0.8)?],
     )?
     .summary

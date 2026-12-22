@@ -1,7 +1,7 @@
 pub mod common;
 use anyhow::{Context, Result, ensure};
 use common::*;
-use foil::{Interval, Metric, Shrinkage, analyze_measurements};
+use foil::{Interval, Metric, Model, Shrinkage, analyze_measurements};
 use std::{fs, num::NonZeroUsize};
 
 #[test]
@@ -142,6 +142,7 @@ fn saved_measurements_reproduce_the_full_analysis() -> Result<()> {
         seed,
         NonZeroUsize::new(1_000).unwrap(),
         Shrinkage::NONE,
+        Model::Difference,
         &intervals,
     )?;
     let expected: Vec<(f64, f64)> = fs::read_to_string(output.join("posterior.csv"))?

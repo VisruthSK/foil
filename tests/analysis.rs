@@ -2,7 +2,7 @@ pub mod common;
 
 use anyhow::{Context, Result};
 use common::MEASUREMENTS;
-use foil::{Interval, Metric, Shrinkage, analyze_measurements};
+use foil::{Interval, Metric, Model, Shrinkage, analyze_measurements};
 use std::{fs, num::NonZeroUsize, path::Path};
 use tempfile::tempdir;
 
@@ -19,6 +19,7 @@ fn analyze(path: &Path, shrinkage: f64, draws: usize) -> Result<foil::Analysis> 
         0,
         NonZeroUsize::new(draws).unwrap(),
         Shrinkage::new(shrinkage)?,
+        Model::Difference,
         &[Interval::new(0.5)?, Interval::new(0.8)?],
     )
 }
@@ -113,6 +114,7 @@ fn an_empty_interval_set_is_rejected() -> Result<()> {
         0,
         NonZeroUsize::new(1_000).unwrap(),
         Shrinkage::NONE,
+        Model::Difference,
         &[],
     )
     .err()
@@ -129,6 +131,7 @@ fn an_unsupported_interval_is_rejected() -> Result<()> {
         0,
         NonZeroUsize::new(1_000).unwrap(),
         Shrinkage::NONE,
+        Model::Difference,
         &[Interval::new(0.9)?],
     )
     .err()
@@ -141,5 +144,70 @@ fn an_unsupported_interval_is_rejected() -> Result<()> {
         .summarize(&[Interval::new(0.9)?])
         .expect_err("resummarizing should enforce the same interval limit");
     assert!(error.to_string().contains("80%"), "{error}");
+    Ok(())
+}
+
+fn write_pairs(path: &Path, pairs: [(u32, u32); 10]) -> Result<()> {
+    let rows: String = pairs
+        .iter()
+        .enumerate()
+        .map(|(index, (baseline, candidate))| {
+            let order = ["baseline_first", "candidate_first"][index % 2];
+            format!("{},{order},{baseline},{candidate}\n", index + 1)
+        })
+        .collect();
+    std::fs::write(
+        path,
+        format!("repetition,order,baseline_seconds,candidate_seconds\n{rows}"),
+    )?;
+    Ok(())
+}
+
+#[test]
+fn log_ratios_estimate_the_ratio_of_geometric_means() -> Result<()> {
+    let directory = tempfile::tempdir()?;
+    let path = directory.path().join("measurements.csv");
+    write_pairs(
+        &path,
+        std::array::from_fn(|index| (index as u32 + 1, 2 * (index as u32 + 1))),
+    )?;
+
+    let analysis = analyze_measurements(
+        &path,
+        0,
+        NonZeroUsize::new(1_000).unwrap(),
+        Shrinkage::NONE,
+        Model::LogRatio,
+        &[Interval::new(0.5)?],
+    )?;
+
+    for draw in analysis.posterior.draws() {
+        let change = draw.relative().unwrap();
+        assert!((change - 100.0).abs() < 1e-6, "{change}");
+    }
+    Ok(())
+}
+
+#[test]
+fn log_ratios_reject_zero_measurements() -> Result<()> {
+    let directory = tempfile::tempdir()?;
+    let path = directory.path().join("measurements.csv");
+    write_pairs(
+        &path,
+        std::array::from_fn(|index| (u32::from(index > 0), 1)),
+    )?;
+
+    let error = analyze_measurements(
+        &path,
+        0,
+        NonZeroUsize::new(1_000).unwrap(),
+        Shrinkage::NONE,
+        Model::LogRatio,
+        &[Interval::new(0.5)?],
+    )
+    .err()
+    .unwrap();
+
+    assert!(error.to_string().contains("positive"), "{error}");
     Ok(())
 }

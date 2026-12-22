@@ -18,6 +18,7 @@ pub(crate) struct Config<'a> {
     pub(crate) timeout_seconds: Option<u64>,
     pub(crate) isolate: bool,
     pub(crate) shrinkage: Shrinkage,
+    pub(crate) log_ratio: bool,
     pub(crate) intervals: &'a [Interval],
     pub(crate) working_directory: Option<&'a Path>,
     pub(crate) baseline: &'a Revision,
@@ -95,6 +96,7 @@ struct ConfigDto<'a> {
     timeout_seconds: Option<u64>,
     isolate: bool,
     shrinkage: f64,
+    log_ratio: bool,
     intervals: Vec<f64>,
     working_directory: Option<&'a Path>,
     foil_version: &'static str,
@@ -115,6 +117,7 @@ pub(crate) fn write_config_json(path: &Path, config: &Config<'_>) -> Result<()> 
         timeout_seconds: config.timeout_seconds,
         isolate: config.isolate,
         shrinkage: config.shrinkage.get(),
+        log_ratio: config.log_ratio,
         intervals: config
             .intervals
             .iter()

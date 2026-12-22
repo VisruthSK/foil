@@ -6,7 +6,7 @@ use crate::config::{
 use crate::platform::{CommandSpec, Interrupt, Session};
 use crate::{
     BenchmarkLifecycleConfig, BenchmarkLog, CommandTemplate, Config, Measurement, MeasurementsCsv,
-    Pair, Repetition, Repetitions, Revision, RunOrder, Side, SuiteLifecycleConfig, Worktree,
+    Model, Pair, Repetition, Repetitions, Revision, RunOrder, Side, SuiteLifecycleConfig, Worktree,
     WorktreeLifecycleConfig, run_unmeasured, working_tree_has_modified_tracked_files,
     write_config_json, write_posterior_csv,
 };
@@ -306,6 +306,7 @@ fn write_configs(
                 timeout_seconds: config.timeout.map(|seconds| seconds.get()),
                 isolate: config.isolate,
                 shrinkage: config.shrinkage,
+                log_ratio: config.log_ratio,
                 intervals: &config.intervals,
                 working_directory: config.working_directory.as_deref(),
                 baseline: &suite.baseline,
@@ -335,6 +336,7 @@ fn compare(
     let RunConfig {
         isolate: _,
         shrinkage,
+        log_ratio,
         output_dir: _,
         repetitions: repetition_count,
         block_size,
@@ -430,11 +432,20 @@ fn compare(
         },
     )?;
 
+    let (model, model_note) = if log_ratio {
+        (
+            Model::LogRatio,
+            " Modeling log ratios; baseline and candidate are geometric means.",
+        )
+    } else {
+        (Model::Difference, "")
+    };
     let analysis = analyze_checked(
         &repetitions,
         suite.seed,
         draws,
         shrinkage,
+        model,
         &intervals,
         || {
             ensure!(!interrupted(), "Interrupted.");
@@ -451,7 +462,7 @@ fn compare(
 
     let prefix = heading.map_or_else(String::new, |name| format!("{name}: "));
     let report = format!(
-        "{prefix}Comparing candidate ({}) to baseline ({}) with {repetition_count} paired repetitions and {} Bayesian bootstrap draws.\n\n{summary}",
+        "{prefix}Comparing candidate ({}) to baseline ({}) with {repetition_count} paired repetitions and {} Bayesian bootstrap draws.{model_note}\n\n{summary}",
         worktrees.candidate.revision().name(),
         worktrees.baseline.revision().name(),
         draws.get(),
@@ -861,6 +872,7 @@ mod tests {
                     0,
                     NonZeroUsize::new(1_000).unwrap(),
                     crate::Shrinkage::NONE,
+                    crate::Model::Difference,
                     &[crate::Interval::new(0.5)?],
                     || {
                         if !signaled {
