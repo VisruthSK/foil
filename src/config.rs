@@ -120,9 +120,13 @@ pub(crate) struct RunConfig {
     #[arg(long)]
     pub(crate) isolate: bool,
 
-    /// Control shrinkage of the adjusted mean runtime difference toward 0 by specifying a prior number of no-change pseudo-observations.
+    /// Control shrinkage of the adjusted runtime difference, or log ratio, toward 0 by specifying a prior number of no-change pseudo-observations.
     #[arg(long, default_value = "0")]
     pub(crate) shrinkage: Shrinkage,
+
+    /// Model log ratios instead of differences, reporting geometric means.
+    #[arg(long)]
+    pub(crate) log_ratio: bool,
 
     /// Directory where generated output files are written.
     #[arg(long, value_name = "DIR", required = true)]

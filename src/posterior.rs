@@ -16,15 +16,18 @@ struct RegressionRow {
 }
 
 impl RegressionRow {
-    fn all<M: MeasuredMetric>(repetitions: &Repetitions<Measurement>) -> Result<Vec<Self>> {
+    fn all<M: MeasuredMetric>(
+        repetitions: &Repetitions<Measurement>,
+        model: Model,
+    ) -> Result<Vec<Self>> {
         let center = repetitions.center();
 
         repetitions
             .iter()
             .enumerate()
             .map(|(position, repetition)| {
-                let baseline = M::read(&repetition.outputs.baseline)?.base();
-                let candidate = M::read(&repetition.outputs.candidate)?.base();
+                let baseline = model.transform(M::read(&repetition.outputs.baseline)?.base())?;
+                let candidate = model.transform(M::read(&repetition.outputs.candidate)?.base())?;
 
                 Ok(Self {
                     midpoint: 0.5 * (baseline + candidate),
@@ -126,6 +129,35 @@ impl WeightedRegressionMoments {
     }
 }
 
+/// The scale on which the baseline and candidate are compared.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Model {
+    /// Models the difference, estimating arithmetic means.
+    #[default]
+    Difference,
+    /// Models the log ratio, estimating geometric means.
+    LogRatio,
+}
+
+impl Model {
+    fn transform(self, value: f64) -> Result<f64> {
+        match self {
+            Self::Difference => Ok(value),
+            Self::LogRatio => {
+                ensure!(value > 0.0, "Log ratios require positive measurements.");
+                Ok(value.ln())
+            }
+        }
+    }
+
+    fn invert(self, value: f64) -> f64 {
+        match self {
+            Self::Difference => value,
+            Self::LogRatio => value.exp(),
+        }
+    }
+}
+
 /// A prior count of no-change pseudo-observations, finite and nonnegative.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shrinkage(f64);
@@ -194,6 +226,7 @@ impl<M: Metric> Posterior<M> {
         repetitions: &Repetitions<Measurement>,
         draws: NonZeroUsize,
         shrinkage: Shrinkage,
+        model: Model,
         rng: &mut impl Rng,
         mut check: impl FnMut() -> Result<()>,
     ) -> Result<Self>
@@ -205,7 +238,7 @@ impl<M: Metric> Posterior<M> {
         } else {
             Some(Gamma::new(shrinkage.0, 1.0)?)
         };
-        let rows = RegressionRow::all::<M>(repetitions)?;
+        let rows = RegressionRow::all::<M>(repetitions, model)?;
 
         (0..draws.get())
             .map(|_| {
@@ -228,8 +261,8 @@ impl<M: Metric> Posterior<M> {
                     .intercept(&moments.difference, prior_weight)?;
 
                 Ok(Draw {
-                    baseline: M::from_base(midpoint - 0.5 * difference),
-                    candidate: M::from_base(midpoint + 0.5 * difference),
+                    baseline: M::from_base(model.invert(midpoint - 0.5 * difference)),
+                    candidate: M::from_base(model.invert(midpoint + 0.5 * difference)),
                 })
             })
             .collect::<Result<_>>()
@@ -292,6 +325,7 @@ mod tests {
             &fixture()?,
             NonZeroUsize::new(1_000).unwrap(),
             Shrinkage::NONE,
+            Model::Difference,
             &mut Xoshiro256PlusPlus::seed_from_u64(0),
             || {
                 checks += 1;

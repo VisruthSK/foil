@@ -1,6 +1,6 @@
 use crate::run::Measurement;
 use crate::{
-    Interval, Pair, Posterior, Repetition, Repetitions, RunOrder, Shrinkage, Summary, Time,
+    Interval, Model, Pair, Posterior, Repetition, Repetitions, RunOrder, Shrinkage, Summary, Time,
 };
 use anyhow::{Context, Result, ensure};
 use rand::SeedableRng;
@@ -25,6 +25,7 @@ pub fn analyze_measurements(
     seed: u64,
     draws: NonZeroUsize,
     shrinkage: Shrinkage,
+    model: Model,
     intervals: &[Interval],
 ) -> Result<Analysis> {
     analyze_checked(
@@ -32,6 +33,7 @@ pub fn analyze_measurements(
         seed,
         draws,
         shrinkage,
+        model,
         intervals,
         || Ok(()),
     )
@@ -43,6 +45,7 @@ pub(crate) fn analyze_checked(
     seed: u64,
     draws: NonZeroUsize,
     shrinkage: Shrinkage,
+    model: Model,
     intervals: &[Interval],
     check: impl FnMut() -> Result<()>,
 ) -> Result<Analysis> {
@@ -51,6 +54,7 @@ pub(crate) fn analyze_checked(
         repetitions,
         draws,
         shrinkage,
+        model,
         &mut Xoshiro256PlusPlus::seed_from_u64(crate::seed::posterior(seed)),
         check,
     )?;

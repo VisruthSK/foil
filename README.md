@@ -78,6 +78,8 @@ Change: +7.7s (+29.90%)
 P(candidate faster): 0.0% (0 of 10,000 draws)
 ```
 
+By default `foil` models the difference between paired timings. Pass `--log-ratio`, or set `log-ratio = true`, to model the log of their ratio instead, which suits effects and drift that scale with runtime. Baseline and candidate are then geometric means, and every measurement must be positive.
+
 Positive changes indicate slower candidate runs. `foil` reports the estimated effect and its uncertainty, leaving its practical importance to the user.
 
 Each benchmark also writes the following files to its output directory:
